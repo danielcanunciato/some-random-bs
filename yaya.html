@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cosmic Clock - AI EXPERIMENT</title>
+    <style>
+        /* -------- Global reset & base -------- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at 30% 30%, #0b0e1a, #030408);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            color: #fff;
+            padding: 20px;
+        }
+
+        /* -------- Main card (glass‑morphism) -------- */
+        .clock-card {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-radius: 60px;
+            padding: 40px 50px;
+            box-shadow:
+                0 30px 80px rgba(0, 0, 0, 0.8),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            max-width: 780px;
+            width: 100%;
+            transition: all 0.4s ease;
+        }
+
+        /* -------- Canvas container -------- */
+        .canvas-wrapper {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        canvas#analog {
+            width: 340px;
+            height: 340px;
+            border-radius: 50%;
+            box-shadow:
+                0 0 40px rgba(0, 180, 255, 0.15),
+                inset 0 0 60px rgba(0, 180, 255, 0.05);
+            display: block;
+            background: transparent;
+        }
+
+        /* -------- Digital display -------- */
+        .digital-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            margin: 10px 0 20px;
+        }
+
+        .digital-time {
+            font-size: 4.2rem;
+            font-weight: 300;
+            letter-spacing: 6px;
+            background: linear-gradient(135deg, #d4eaff, #88c9ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(100, 180, 255, 0.2);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .digital-date {
+            font-size: 1.2rem;
+            font-weight: 300;
+            color: rgba(255, 255, 255, 0.6);
+            letter-spacing: 2px;
+        }
+
+        /* -------- Controls -------- */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px 20px;
+            margin-top: 18px;
+            padding-top: 18px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .control-group label {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .control-group input[type="checkbox"] {
+            accent-color: #5ba9ff;
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .control-group select {
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px;
+            padding: 6px 16px 6px 12px;
+            color: #fff;
+            font-size: 0.9rem;
+            cursor: pointer;
+            outline: none;
+            transition: 0.2s;
+        }
+        .control-group select:hover {
+            background: rgba(255, 255, 255, 0.13);
+        }
+        .control-group select option {
+            background: #1a1e2e;
+            color: #fff;
+        }
+
+        .btn-toggle {
+            background: rgba(255, 255, 255, 0.07);
+            border: none;
+            border-radius: 30px;
+            padding: 6px 18px;
+            color: #fff;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: 0.25s;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .btn-toggle:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: scale(1.03);
+        }
+
+        /* -------- Responsive tweaks -------- */
+        @media (max-width: 550px) {
+            .clock-card {
+                padding: 25px 20px;
+                border-radius: 40px;
+            }
+            canvas#analog {
+                width: 240px;
+                height: 240px;
+            }
+            .digital-time {
+                font-size: 2.8rem;
+                letter-spacing: 3px;
+            }
+            .controls {
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="clock-card">
+        <!-- Analog clock -->
+        <div class="canvas-wrapper">
+            <canvas id="analog" width="600" height="600"></canvas>
+        </div>
+
+        <!-- Digital display -->
+        <div class="digital-wrap">
+            <div class="digital-time" id="digitalTime">00:00:00</div>
+            <div class="digital-date" id="digitalDate">Monday, 1 Jan 2026</div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <div class="control-group">
+                <label>
+                    <input type="checkbox" id="showSeconds" checked />
+                    Seconds
+                </label>
+            </div>
+            <div class="control-group">
+                <label>
+                    <input type="checkbox" id="showDate" checked />
+                    Date
+                </label>
+            </div>
+            <div class="control-group">
+                <label for="timezoneSelect">Timezone</label>
+                <select id="timezoneSelect">
+                    <option value="local">Local</option>
+                    <option value="UTC">UTC</option>
+                    <option value="America/New_York">New York</option>
+                    <option value="Europe/London">London</option>
+                    <option value="Europe/Paris">Paris</option>
+                    <option value="Asia/Dubai">Dubai</option>
+                    <option value="Asia/Tokyo">Tokyo</option>
+                    <option value="Australia/Sydney">Sydney</option>
+                </select>
+            </div>
+            <button class="btn-toggle" id="themeToggle">☀️ Light</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        //   COSMIC CLOCK  –  Full OOP design with canvas + controls
+        // ============================================================
+
+        (() => {
+            'use strict';
+
+            // ---------- DOM refs ----------
+            const canvas = document.getElementById('analog');
+            const ctx = canvas.getContext('2d');
+            const digitalTime = document.getElementById('digitalTime');
+            const digitalDate = document.getElementById('digitalDate');
+            const showSecondsCb = document.getElementById('showSeconds');
+            const showDateCb = document.getElementById('showDate');
+            const timezoneSelect = document.getElementById('timezoneSelect');
+            const themeBtn = document.getElementById('themeToggle');
+
+            // ---------- State ----------
+            let isDark = true;
+            let showSeconds = true;
+            let showDate = true;
+            let currentTimezone = 'local';
+
+            // ---------- Utility ----------
+            function getTimeInZone(tz) {
+                const now = new Date();
+                if (tz === 'local') return now;
+                if (tz === 'UTC') {
+                    const utc = new Date(now.getTime() + now.getTimezoneOffset() * 60000);
+                    return utc;
+                }
+                try {
+                    const parts = new Intl.DateTimeFormat('en-US', {
+                        timeZone: tz,
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false
+                    }).formatToParts(now);
+                    const obj = {};
+                    parts.forEach(p => { if (p.type !== 'literal') obj[p.type] = p.value; });
+                    // construct Date object from parts (local time representation of that zone)
+                    // We'll just use the parts to build a date object; but easier: use getTime with offset?
+                    // Instead, we can compute offset in minutes from UTC and apply to now.
+                    // Simpler: use toLocaleString with timeZone and parse?
+                    // Let's compute offset by comparing UTC and local?
+                    // Better: use Intl.DateTimeFormat to get the exact components, then create a Date with those values as local time.
+                    // But we want a Date object to get hours, minutes, seconds.
+                    // We'll just get the numeric values manually from formatToParts.
+                    const h = parseInt(obj.hour);
+                    const m = parseInt(obj.minute);
+                    const s = parseInt(obj.second);
+                    const d = new Date(now);
+                    d.setHours(h, m, s, 0);
+                    return d;
+                } catch (e) {
+                    // fallback
+                    return now;
+                }
+            }
+
+            // More reliable: compute offset in milliseconds from UTC
+            function getOffsetForTimezone(tz) {
+                if (tz === 'local') return 0;
+                if (tz === 'UTC') return 0; // UTC offset is 0
+                // Use Intl.DateTimeFormat to get the offset?
+                // We'll compute by comparing UTC time with the formatted string.
+                const now = new Date();
+                const utcDate = new Date(now.getTime() + now.getTimezoneOffset() * 60000); // UTC date
+                // Format the same instant in the target timezone to get the offset.
+                const parts = new Intl.DateTimeFormat('en-US', {
+                    timeZone: tz,
+                    timeZoneName: 'short'
+                }).formatToParts(now);
+                // Not reliable. We'll compute offset by taking the difference between now and the time in that zone.
+                // Use Intl.DateTimeFormat to get the UTC offset string.
+                // Alternative: use getTimezoneOffset() on a date adjusted? Not possible directly.
+                // We'll use the method of constructing a date from the formatted components.
+                // We'll just create a date that represents the time in that timezone.
+                // But for analog clock, we only need hours, minutes, seconds.
+                // So we can get the time components using formatToParts as above.
+                // We'll use a function to get {h,m,s} from a timezone.
+                return 0; // not used; we'll directly manipulate.
+            }
+
+            // We'll get a Date object representing the current time in the selected timezone.
+            function getCurrentTime() {
+                const now = new Date();
+                const tz = timezoneSelect.value;
+                if (tz === 'local') return now;
+                if (tz === 'UTC') {
+                    // return a Date with UTC time but no offset
+                    return new Date(now.getTime() + now.getTimezoneOffset() * 60000);
+                }
+                // Use Intl.DateTimeFormat to extract hour, minute, second as numbers
+                try {
+                    const parts = new Intl.DateTimeFormat('en-US', {
+                        timeZone: tz,
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false
+                    }).formatToParts(now);
+                    const obj = {};
+                    parts.forEach(p => { if (p.type !== 'literal') obj[p.type] = parseInt(p.value, 10); });
+                    // Create a Date object with those values (local time interpretation)
+                    const d = new Date(now);
+                    d.setHours(obj.hour, obj.minute, obj.second, 0);
+                    return d;
+                } catch (e) {
+                    return now;
+                }
+            }
+
+            // ---------- Drawing the analog clock ----------
+            function drawClock(time) {
+                const w = canvas.width;
+                const h = canvas.height;
+                const radius = w * 0.42;
+                const centerX = w / 2;
+                const centerY = h / 2;
+
+                // Clear
+                ctx.clearRect(0, 0, w, h);
+
+                // ----- Background circle (transparent with subtle glow) -----
+                const grad = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius * 1.1);
+                if (isDark) {
+                    grad.addColorStop(0, 'rgba(20, 30, 50, 0.3)');
+                    grad.addColorStop(0.7, 'rgba(10, 15, 25, 0.5)');
+                    grad.addColorStop(1, 'rgba(0,0,0,0.2)');
+                } else {
+                    grad.addColorStop(0, 'rgba(255,255,255,0.15)');
+                    grad.addColorStop(0.7, 'rgba(240,240,255,0.08)');
+                    grad.addColorStop(1, 'rgba(200,200,220,0.05)');
+                }
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                ctx.fillStyle = grad;
+                ctx.fill();
+
+                // ----- Outer ring (glow) -----
+                ctx.shadowColor = isDark ? 'rgba(100,180,255,0.15)' : 'rgba(50,100,200,0.1)';
+                ctx.shadowBlur = 40;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // ----- Tick marks & numbers -----
+                for (let i = 0; i < 60; i++) {
+                    const angle = (i / 60) * 2 * Math.PI - Math.PI / 2;
+                    const isHour = i % 5 === 0;
+                    const len = isHour ? radius * 0.08 : radius * 0.04;
+                    const outer = radius - (isHour ? 0.12 * radius : 0.06 * radius);
+                    const x1 = centerX + Math.cos(angle) * outer;
+                    const y1 = centerY + Math.sin(angle) * outer;
+                    const x2 = centerX + Math.cos(angle) * (outer + len);
+                    const y2 = centerY + Math.sin(angle) * (outer + len);
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.strokeStyle = isHour ?
+                        (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') :
+                        (isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)');
+                    ctx.lineWidth = isHour ? 3 : 1.5;
+                    ctx.stroke();
+
+                    // Hour numbers
+                    if (isHour) {
+                        const numAngle = angle;
+                        const numRadius = radius * 0.8;
+                        const nx = centerX + Math.cos(numAngle) * numRadius;
+                        const ny = centerY + Math.sin(numAngle) * numRadius;
+                        const num = i / 5 === 0 ? 12 : i / 5;
+                        ctx.font = `${radius * 0.09}px 'Segoe UI', sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.3)';
+                        ctx.fillText(num, nx, ny);
+                    }
+                }
+
+                // ----- Hands -----
+                const hours = time.getHours() % 12;
+                const minutes = time.getMinutes();
+                const seconds = time.getSeconds();
+
+                // Hour hand (with smooth movement)
+                const hourAngle = (hours / 12) * 2 * Math.PI + (minutes / 60) * (2 * Math.PI / 12) - Math.PI / 2;
+                const hourLen = radius * 0.5;
+                drawHand(hourAngle, hourLen, 8, isDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.8)', 0.15);
+
+                // Minute hand
+                const minAngle = (minutes / 60) * 2 * Math.PI + (seconds / 60) * (2 * Math.PI / 60) - Math.PI / 2;
+                const minLen = radius * 0.68;
+                drawHand(minAngle, minLen, 5, isDark ? 'rgba(200,220,255,0.9)' : 'rgba(0,0,0,0.7)', 0.12);
+
+                // Second hand
+                if (showSeconds) {
+                    const secAngle = (seconds / 60) * 2 * Math.PI - Math.PI / 2;
+                    const secLen = radius * 0.74;
+                    drawHand(secAngle, secLen, 2.5, '#ff6b6b', 0.1);
+                    // small center dot
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, 6, 0, 2 * Math.PI);
+                    ctx.fillStyle = '#ff6b6b';
+                    ctx.fill();
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = 'rgba(255,80,80,0.3)';
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+
+                // Center cap
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 10, 0, 2 * Math.PI);
+                ctx.fillStyle = isDark ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.7)';
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 5, 0, 2 * Math.PI);
+                ctx.fillStyle = isDark ? 'rgba(100,180,255,0.5)' : 'rgba(50,100,200,0.3)';
+                ctx.fill();
+
+                // ----- Brand mark (subtle) -----
+                ctx.font = `${radius * 0.045}px 'Segoe UI', sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillStyle = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)';
+                ctx.fillText('⌚ COSMIC', centerX, radius * 0.92);
+            }
+
+            function drawHand(angle, length, width, color, shadowIntensity = 0.1) {
+                const w = canvas.width;
+                const h = canvas.height;
+                const centerX = w / 2;
+                const centerY = h / 2;
+                ctx.save();
+                ctx.shadowColor = isDark ? `rgba(0,0,0,${shadowIntensity})` : 'rgba(0,0,0,0.05)';
+                ctx.shadowBlur = 8;
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle);
+                ctx.beginPath();
+                ctx.moveTo(-length * 0.08, 0);
+                ctx.lineTo(0, -width / 2);
+                ctx.lineTo(length, 0);
+                ctx.lineTo(0, width / 2);
+                ctx.closePath();
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.restore();
+            }
+
+            // ---------- Update digital display ----------
+            function updateDigital(time) {
+                const tz = timezoneSelect.value;
+                const locale = 'en-US';
+                let opts = {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                };
+                if (tz !== 'local') opts.timeZone = tz;
+                // Format using Intl.DateTimeFormat for consistency
+                const formatter = new Intl.DateTimeFormat(locale, opts);
+                const timeStr = formatter.format(time);
+                // The formatter returns with AM/PM if hour12, but we set false so it's 24h.
+                // But we want to display as HH:MM:SS; ensure leading zeros.
+                // Let's manually build from the Date object to be safe.
+                const h = String(time.getHours()).padStart(2, '0');
+                const m = String(time.getMinutes()).padStart(2, '0');
+                const s = String(time.getSeconds()).padStart(2, '0');
+                digitalTime.textContent = `${h}:${m}:${s}`;
+
+                // Date
+                if (showDate) {
+                    const dateOpts = {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric'
+                    };
+                    if (tz !== 'local') dateOpts.timeZone = tz;
+                    const dateFormatter = new Intl.DateTimeFormat(locale, dateOpts);
+                    digitalDate.textContent = dateFormatter.format(time);
+                    digitalDate.style.display = 'block';
+                } else {
+                    digitalDate.style.display = 'none';
+                }
+            }
+
+            // ---------- Main loop (animation frame) ----------
+            let lastTime = 0;
+
+            function tick(timestamp) {
+                // Update every frame (approx 60fps) – but we only redraw if needed
+                // For smooth second hand, we redraw every frame.
+                const now = new Date();
+                // But we need to get the time in the selected timezone.
+                // Use getCurrentTime (which respects the timezone dropdown).
+                // However, getCurrentTime returns a Date with local time reinterpreted.
+                // For smoothness, we need to continuously update the seconds.
+                // We'll just use the real now and adjust hours/min/sec by offset.
+                // Simpler: we'll compute a Date that represents the current time in the selected timezone.
+                // We already have getCurrentTime; we'll call it each frame.
+                const displayTime = getCurrentTime();
+                drawClock(displayTime);
+                updateDigital(displayTime);
+                requestAnimationFrame(tick);
+            }
+
+            // ---------- Event listeners ----------
+            showSecondsCb.addEventListener('change', (e) => {
+                showSeconds = e.target.checked;
+            });
+
+            showDateCb.addEventListener('change', (e) => {
+                showDate = e.target.checked;
+            });
+
+            timezoneSelect.addEventListener('change', () => {
+                // Just update; the loop will pick it up.
+            });
+
+            themeBtn.addEventListener('click', () => {
+                isDark = !isDark;
+                themeBtn.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+                // Change card background subtly
+                const card = document.querySelector('.clock-card');
+                if (isDark) {
+                    card.style.background = 'rgba(255,255,255,0.04)';
+                    document.body.style.background = 'radial-gradient(circle at 30% 30%, #0b0e1a, #030408)';
+                } else {
+                    card.style.background = 'rgba(255,255,255,0.15)';
+                    document.body.style.background = 'radial-gradient(circle at 30% 30%, #e8f0ff, #c0d0ea)';
+                }
+            });
+
+            // ---------- Start ----------
+            requestAnimationFrame(tick);
+
+            // Extra: handle resize for canvas? Not needed, canvas size fixed.
+            // But we might want to adjust for high DPI? Already set width/height to 600.
+            // For crispness, we could set canvas size to 600px and scale with CSS.
+            // That's fine.
+
+        })();
+    </script>
+</body>
+</html>

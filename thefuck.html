@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Absurd Intro → Hello World</title>
+  <style>
+    /* ----- Reset & fullscreen canvas ----- */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+      font-family: 'Comic Sans MS', cursive, sans-serif;
+    }
+
+    #introCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 10;
+      transition: opacity 1s ease-out;
+    }
+
+    /* ----- Hello World overlay (hidden initially) ----- */
+    #helloWorld {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: white;
+      z-index: 5;
+      opacity: 0;
+      transition: opacity 1.2s ease-in;
+      pointer-events: none;
+      font-size: 6rem;
+      font-weight: 900;
+      color: #1a1a2e;
+      letter-spacing: 8px;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    /* When intro ends, fade in hello */
+    #helloWorld.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Hide canvas after fade */
+    #introCanvas.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Intro canvas -->
+  <canvas id="introCanvas"></canvas>
+
+  <!-- Final Hello World -->
+  <div id="helloWorld">Hello World</div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ------------------------------------------------------------
+      // 1. Canvas setup & context
+      // ------------------------------------------------------------
+      const canvas = document.getElementById('introCanvas');
+      const ctx = canvas.getContext('2d');
+      let W, H;
+
+      function resize() {
+        W = canvas.width = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // ------------------------------------------------------------
+      // 2. Utility functions (over‑engineered)
+      // ------------------------------------------------------------
+      const rand = (min, max) => Math.random() * (max - min) + min;
+      const randInt = (min, max) => Math.floor(rand(min, max + 1));
+      const lerp = (a, b, t) => a + (b - a) * t;
+
+      // ------------------------------------------------------------
+      // 3. Particle system (with trails, color cycling, life)
+      // ------------------------------------------------------------
+      class Particle {
+        constructor() {
+          this.reset();
+        }
+        reset() {
+          this.x = rand(0, W);
+          this.y = rand(0, H);
+          this.vx = rand(-2, 2);
+          this.vy = rand(-2, 2);
+          this.radius = rand(2, 6);
+          this.life = rand(0.6, 1.0);
+          this.decay = rand(0.002, 0.01);
+          this.color = `hsl(${randInt(0, 360)}, 100%, 70%)`;
+          this.trail = [];
+          this.maxTrail = randInt(5, 15);
+        }
+        update() {
+          this.x += this.vx;
+          this.y += this.vy;
+          this.vx += rand(-0.05, 0.05);
+          this.vy += rand(-0.05, 0.05);
+          // Bounce off walls
+          if (this.x < 0 || this.x > W) this.vx *= -0.8;
+          if (this.y < 0 || this.y > H) this.vy *= -0.8;
+          this.x = Math.max(0, Math.min(W, this.x));
+          this.y = Math.max(0, Math.min(H, this.y));
+          this.life -= this.decay;
+          if (this.life <= 0) this.reset();
+
+          // Trail
+          this.trail.push({ x: this.x, y: this.y });
+          if (this.trail.length > this.maxTrail) this.trail.shift();
+        }
+        draw(ctx) {
+          // Draw trail
+          if (this.trail.length > 2) {
+            for (let i = 1; i < this.trail.length; i++) {
+              const alpha = (i / this.trail.length) * 0.6 * this.life;
+              ctx.beginPath();
+              ctx.moveTo(this.trail[i - 1].x, this.trail[i - 1].y);
+              ctx.lineTo(this.trail[i].x, this.trail[i].y);
+              ctx.strokeStyle = this.color.replace(')', `,${alpha})`).replace('hsl', 'hsla');
+              ctx.lineWidth = this.radius * 1.2 * (i / this.trail.length);
+              ctx.stroke();
+            }
+          }
+          // Main dot
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.radius * this.life, 0, Math.PI * 2);
+          ctx.fillStyle = this.color;
+          ctx.shadowColor = this.color;
+          ctx.shadowBlur = 20;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+
+      // ------------------------------------------------------------
+      // 4. 3D Cube (drawn with 2D context using math)
+      // ------------------------------------------------------------
+      class Cube {
+        constructor() {
+          this.size = rand(40, 100);
+          this.x = rand(this.size, W - this.size);
+          this.y = rand(this.size, H - this.size);
+          this.rotX = rand(0, Math.PI * 2);
+          this.rotY = rand(0, Math.PI * 2);
+          this.rotZ = rand(0, Math.PI * 2);
+          this.dx = rand(-0.01, 0.01);
+          this.dy = rand(-0.01, 0.01);
+          this.dz = rand(-0.01, 0.01);
+          this.color = `hsl(${randInt(0, 360)}, 80%, 60%)`;
+          this.speed = rand(0.005, 0.02);
+          this.phase = rand(0, Math.PI * 2);
+        }
+        update(time) {
+          this.rotX += this.dx;
+          this.rotY += this.dy;
+          this.rotZ += this.dz;
+          // Slight wobble
+          this.x += Math.sin(time * 0.001 + this.phase) * 0.2;
+          this.y += Math.cos(time * 0.0015 + this.phase) * 0.2;
+        }
+        draw(ctx) {
+          const s = this.size;
+          // 8 vertices of a cube centered at (0,0,0)
+          const vertices = [
+            [-1, -1, -1],
+            [1, -1, -1],
+            [1, -1, 1],
+            [-1, -1, 1],
+            [-1, 1, -1],
+            [1, 1, -1],
+            [1, 1, 1],
+            [-1, 1, 1]
+          ].map(v => v.map(c => c * s / 2));
+
+          // Rotation matrices (simplified: rotate around X, Y, Z)
+          const rx = this.rotX,
+            ry = this.rotY,
+            rz = this.rotZ;
+          const cos = Math.cos,
+            sin = Math.sin;
+          const rotX = (p) => {
+            const [x, y, z] = p;
+            return [x, y * cos(rx) - z * sin(rx), y * sin(rx) + z * cos(rx)];
+          };
+          const rotY = (p) => {
+            const [x, y, z] = p;
+            return [x * cos(ry) + z * sin(ry), y, -x * sin(ry) + z * cos(ry)];
+          };
+          const rotZ = (p) => {
+            const [x, y, z] = p;
+            return [x * cos(rz) - y * sin(rz), x * sin(rz) + y * cos(rz), z];
+          };
+
+          let transformed = vertices.map(v => rotZ(rotY(rotX(v))));
+          // Project (orthographic)
+          const proj = (p) => [this.x + p[0], this.y + p[1]];
+
+          // Define edges (12 edges)
+          const edges = [
+            [0, 1],
+            [1, 2],
+            [2, 3],
+            [3, 0],
+            [4, 5],
+            [5, 6],
+            [6, 7],
+            [7, 4],
+            [0, 4],
+            [1, 5],
+            [2, 6],
+            [3, 7]
+          ];
+
+          ctx.save();
+          ctx.strokeStyle = this.color;
+          ctx.lineWidth = 2;
+          ctx.shadowColor = this.color;
+          ctx.shadowBlur = 15;
+          for (const [i, j] of edges) {
+            const p1 = proj(transformed[i]);
+            const p2 = proj(transformed[j]);
+            ctx.beginPath();
+            ctx.moveTo(p1[0], p1[1]);
+            ctx.lineTo(p2[0], p2[1]);
+            ctx.stroke();
+          }
+          ctx.shadowBlur = 0;
+          ctx.restore();
+        }
+      }
+
+      // ------------------------------------------------------------
+      // 5. Background starfield (parallax)
+      // ------------------------------------------------------------
+      class Star {
+        constructor() {
+          this.x = rand(0, W);
+          this.y = rand(0, H);
+          this.size = rand(0.5, 2);
+          this.speed = rand(0.2, 1);
+          this.brightness = rand(0.3, 1);
+          this.twinkleSpeed = rand(0.01, 0.05);
+          this.phase = rand(0, Math.PI * 2);
+        }
+        update(time) {
+          this.y += this.speed;
+          if (this.y > H) {
+            this.y = 0;
+            this.x = rand(0, W);
+          }
+          this.brightness = 0.5 + 0.5 * Math.sin(time * this.twinkleSpeed + this.phase);
+        }
+        draw(ctx) {
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,255,255,${this.brightness * 0.6})`;
+          ctx.fill();
+        }
+      }
+
+      // ------------------------------------------------------------
+      // 6. Fake loading bar (absurdly animated)
+      // ------------------------------------------------------------
+      class LoadingBar {
+        constructor() {
+          this.progress = 0;
+          this.speed = 0.005 + Math.random() * 0.01;
+          this.wobble = 0;
+        }
+        update() {
+          this.progress = Math.min(1, this.progress + this.speed);
+          this.wobble += 0.05;
+        }
+        draw(ctx) {
+          const barX = W * 0.2;
+          const barY = H * 0.85;
+          const barW = W * 0.6;
+          const barH = 20;
+
+          // Background
+          ctx.fillStyle = 'rgba(255,255,255,0.1)';
+          ctx.shadowBlur = 0;
+          ctx.fillRect(barX, barY, barW, barH);
+
+          // Glowing fill with rainbow
+          const grad = ctx.createLinearGradient(barX, barY, barX + barW * this.progress, barY);
+          const hue = (Date.now() * 0.05) % 360;
+          grad.addColorStop(0, `hsl(${hue}, 100%, 60%)`);
+          grad.addColorStop(0.5, `hsl(${(hue + 60) % 360}, 100%, 60%)`);
+          grad.addColorStop(1, `hsl(${(hue + 120) % 360}, 100%, 60%)`);
+          ctx.fillStyle = grad;
+          ctx.shadowColor = `hsl(${hue}, 100%, 60%)`;
+          ctx.shadowBlur = 30;
+          ctx.fillRect(barX, barY, barW * this.progress, barH);
+
+          // Percentage text
+          ctx.shadowBlur = 0;
+          ctx.font = 'bold 20px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'white';
+          ctx.fillText(`${Math.round(this.progress * 100)}%`, barX + barW / 2, barY + barH / 2);
+
+          // Decorative sparkles along the bar
+          for (let i = 0; i < 10; i++) {
+            const x = barX + this.progress * barW * (i / 10) + Math.sin(Date.now() * 0.01 + i) * 5;
+            const y = barY + barH / 2 + Math.cos(Date.now() * 0.015 + i * 2) * 8;
+            ctx.beginPath();
+            ctx.arc(x, y, 2 + Math.sin(Date.now() * 0.02 + i) * 1.5, 0, Math.PI * 2);
+            ctx.fillStyle = `hsla(${(hue + i * 30) % 360}, 100%, 80%, 0.8)`;
+            ctx.fill();
+          }
+        }
+      }
+
+      // ------------------------------------------------------------
+      // 7. Instantiate objects
+      // ------------------------------------------------------------
+      const particles = Array.from({ length: 250 }, () => new Particle());
+      const cubes = Array.from({ length: 5 }, () => new Cube());
+      const stars = Array.from({ length: 150 }, () => new Star());
+      const loadingBar = new LoadingBar();
+
+      // ------------------------------------------------------------
+      // 8. Animation loop
+      // ------------------------------------------------------------
+      let startTime = performance.now();
+      const DURATION = 5500; // ms
+
+      function animate(time) {
+        // Clear canvas with semi‑transparent black for trails effect
+        ctx.fillStyle = 'rgba(0,0,0,0.15)';
+        ctx.fillRect(0, 0, W, H);
+
+        // --- Draw stars (background) ---
+        stars.forEach(star => {
+          star.update(time);
+          star.draw(ctx);
+        });
+
+        // --- Draw cubes (over stars) ---
+        cubes.forEach(cube => {
+          cube.update(time);
+          cube.draw(ctx);
+        });
+
+        // --- Draw particles (top layer) ---
+        particles.forEach(p => {
+          p.update();
+          p.draw(ctx);
+        });
+
+        // --- Draw loading bar ---
+        loadingBar.update();
+        loadingBar.draw(ctx);
+
+        // --- Additional absurd effects: floating text "Loading..." with glow ---
+        ctx.shadowBlur = 40;
+        ctx.shadowColor = 'cyan';
+        ctx.font = 'bold 60px "Comic Sans MS", cursive';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = `rgba(255,255,255,${0.3 + 0.2 * Math.sin(time * 0.002)})`;
+        ctx.fillText('✨ LOADING ✨', W / 2, H * 0.25);
+        ctx.shadowBlur = 0;
+
+        // --- Check if intro should end ---
+        const elapsed = time - startTime;
+        if (elapsed >= DURATION || loadingBar.progress >= 1) {
+          // Trigger transition
+          document.getElementById('introCanvas').classList.add('fade-out');
+          document.getElementById('helloWorld').classList.add('show');
+          return; // stop the loop
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      // ------------------------------------------------------------
+      // 9. Start the absurdity
+      // ------------------------------------------------------------
+      requestAnimationFrame(animate);
+
+      // ------------------------------------------------------------
+      // 10. (Optional) handle resize – but we keep it simple
+      // ------------------------------------------------------------
+      window.addEventListener('resize', () => {
+        // We don't want to reset everything, just update canvas size
+        resize();
+        // The particles etc. will adapt next frame because they clamp to bounds
+      });
+
+      console.log('%c🚀 ABSURD INTRO STARTED', 'font-size:24px;color:cyan;');
+      console.log('%c💥 Brace yourself for Hello World!', 'font-size:16px;color:yellow;');
+
+    })();
+  </script>
+</body>
+</html>
